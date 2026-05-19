@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+    <header>
+        <h1>🤖 {{ title }}</h1>
+        <p>Google Gemini API를 활용한 멀티미디어 AI 애플리케이션</p>
+    </header>
+
+    <main>
+        <!-- 텍스트 생성 섹션 -->
+        <section class="card">
+            <h2>📝 텍스트 생성 (Gemini)</h2>
+            <div class="form-group">
+                <label for="textModel">모델 선택</label>
+                <select id="textModel">
+                    <option value="gemini-2.5-flash">Gemini 2.5 Flash (빠르고 효율적)</option>
+                    <option value="gemini-2.5-pro">Gemini 2.5 Pro (복잡한 추론)</option>
+                    <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (최고 속도)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="textPrompt">프롬프트 입력</label>
+                <textarea id="textPrompt" rows="4" placeholder="질문이나 명령을 입력하세요...">안녕하세요! 구글 Gemini에 대해 간단히 소개해주세요.</textarea>
+            </div>
+            <button onclick="generateText()" class="btn btn-primary">✨ 텍스트 생성</button>
+            <div id="textResult" class="result-box hidden"></div>
+        </section>
+
+        <!-- 이미지 생성 섹션 -->
+        <section class="card">
+            <h2>🎨 이미지 생성 (Imagen / Nano Banana)</h2>
+            <div class="form-group">
+                <label for="imageModel">모델 선택</label>
+                <select id="imageModel">
+                    <option value="imagen-3.0-generate-002">Image 4 (최고 품질)</option>
+                    <option value="gemini-2.5-flash-image">Nano Banana (대화형)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="imagePrompt">이미지 프롬프트 (영문 권장)</label>
+                <textarea id="imagePrompt" rows="3" placeholder="생성할 이미지를 영어로 설명하세요...">A futuristic Korean smart city at sunset, with flying cars and holographic displays, photorealistic</textarea>
+            </div>
+            <button onclick="generateImage()" class="btn btn-secondary">🖼️ 이미지 생성</button>
+            <div id="imageResult" class="result-box hidden"></div>
+        </section>
+
+        <!-- 모델 정보 섹션 -->
+        <section class="card">
+            <h2>📊 사용 가능한 모델 목록</h2>
+            <button onclick="loadModels()" class="btn btn-info">🔄 모델 목록 불러오기</button>
+            <div id="modelList" class="result-box hidden"></div>
+        </section>
+
+        <!-- 서버 상태 섹션 -->
+        <section class="card">
+            <h2>🔧 서버 상태</h2>
+            <button onclick="checkHealth()" class="btn btn-success">💚 상태 확인</button>
+            <div id="healthResult" class="result-box hidden"></div>
+        </section>
+    </main>
+
+    <footer>
+        <p>
+            Google AI Studio PBL &nbsp;|&nbsp;
+            <a href="/docs" target="_blank">API 문서 (Swagger)</a> &nbsp;|&nbsp;
+            <a href="/redoc" target="_blank">API 문서 (ReDoc)</a>
+        </p>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

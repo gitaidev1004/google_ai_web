@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 화면 인식 시뮬레이터</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" crossorigin="anonymous">
+    <style>
+        body { background-color: #f0f4f8; }
+        .hero { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+                color: white; padding: 60px 0 40px; margin-bottom: 40px; }
+        .card { border: none; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .preview-image { max-width: 100%; border-radius: 8px;
+                         border: 2px solid #dee2e6; }
+        .response-box { background: #f8f9fa; border-left: 4px solid #28a745;
+                        padding: 1rem 1.5rem; border-radius: 0 8px 8px 0;
+                        white-space: pre-wrap; font-size: 0.95rem; line-height: 1.7; }
+        .example-btn { font-size: 0.8rem; cursor: pointer; }
+        #imagePreview { display: none; max-width: 100%;
+                        border-radius: 8px; border: 1px solid #dee2e6; }
+        .loading-overlay { display: none; position: fixed; top: 0; left: 0;
+                           width: 100%; height: 100%; background: rgba(0,0,0,0.5);
+                           z-index: 9999; justify-content: center; align-items: center; }
+        .loading-overlay.show { display: flex; }
+    </style>
+</head>
+<body>
+    <!-- 로딩 오버레이 -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="text-center text-white">
+            <div class="spinner-border mb-3" style="width:3rem;height:3rem;" role="status"></div>
+            <div class="fs-5 fw-bold">Gemini가 화면을 분석하고 있습니다...</div>
+            <div class="text-secondary mt-1">잠시만 기다려 주세요</div>
+        </div>
+    </div>
+
+    <!-- 네비게이션 바 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">💻 Gemini 화면 인식 (Share Screen)</a>
+            <span class="navbar-text text-secondary small">
+                구글 AI를 활용한 생성형 AI 서비스 개발 — 5.2절
+            </span>
+        </div>
+    </nav>
+
+    <!-- 히어로 섹션 -->
+    <div class="hero">
+        <div class="container text-center">
+            <h1 class="fs-2 fw-bold">🖥️ 화면 분석 시뮬레이터</h1>
+            <p class="mb-0 text-secondary">스크린샷을 업로드하면 Gemini 2.5 Flash가 화면 내용을 분석합니다</p>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+        <div class="row">
+            <!-- 왼쪽: 입력 폼 -->
+            <div class="col-lg-5">
+                {% if error_message %}
+                <div class="alert alert-danger d-flex align-items-center mb-3" role="alert">
+                    <span>⚠️ {{ error_message }}</span>
+                </div>
+                {% endif %}
+
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white fw-bold">
+                        📁 화면 분석 요청
+                    </div>
+                    <div class="card-body p-4">
+                        <form action="/analyze_screen" method="post"
+                              enctype="multipart/form-data" id="analyzeForm">
+
+                            <!-- 이미지 업로드 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    1. 화면 스크린샷 업로드
+                                </label>
+                                <input class="form-control" type="file"
+                                       id="screen_image" name="screen_image"
+                                       accept="image/*" required>
+                                <div class="form-text">PNG, JPEG, WebP 등 이미지 파일 지원</div>
+                                <!-- 미리보기 -->
+                                <img id="imagePreview" class="mt-2" alt="미리보기">
+                            </div>
+
+                            <!-- 질문 입력 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">
+                                    2. Gemini에게 할 질문
+                                </label>
+                                <textarea class="form-control" id="prompt" name="prompt"
+                                          rows="3" required>{{ input_prompt }}</textarea>
+                            </div>
+
+                            <!-- 예시 질문 버튼 -->
+                            <div class="mb-3">
+                                <p class="form-label fw-semibold mb-1">💡 예시 질문:</p>
+                                <div class="d-flex flex-wrap gap-1">
+                                    {% for ep in example_prompts %}
+                                    <button type="button"
+                                            class="btn btn-outline-secondary example-btn"
+                                            onclick="document.getElementById('prompt').value = '{{ ep }}'">
+                                        {{ ep[:20] }}...
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-info text-white btn-lg"
+                                        id="submitBtn">
+                                    🔍 화면 분석 요청
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 결과 -->
+            <div class="col-lg-7">
+                {% if response_text %}
+                <!-- Gemini 답변 -->
+                <div class="card mb-4">
+                    <div class="card-header bg-success text-white fw-bold">
+                        🤖 Gemini의 분석 결과
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="response-box">{{ response_text }}</div>
+                    </div>
+                </div>
+
+                <!-- 분석에 사용된 이미지 -->
+                <div class="card">
+                    <div class="card-header bg-secondary text-white fw-bold">
+                        🖼️ 분석에 사용된 화면
+                    </div>
+                    <div class="card-body text-center p-3">
+                        <img src="data:image/jpeg;base64,{{ image_base64 }}"
+                             alt="분석된 화면 이미지" class="preview-image">
+                    </div>
+                </div>
+
+                {% elif image_base64 %}
+                <div class="alert alert-warning">
+                    이미지는 업로드되었으나 모델 응답을 받지 못했습니다.
+                </div>
+
+                {% else %}
+                <!-- 안내 카드 -->
+                <div class="card border-0">
+                    <div class="card-body text-center py-5">
+                        <div class="fs-1 mb-3">🖥️</div>
+                        <h5 class="fw-bold">화면을 업로드하여 시작하세요</h5>
+                        <p class="text-muted">
+                            스크린샷을 업로드하고 질문을 입력하면<br>
+                            Gemini AI가 화면을 분석하여 답변합니다.
+                        </p>
+                        <div class="row g-3 mt-3 text-start">
+                            <div class="col-12">
+                                <div class="p-3 bg-light rounded">
+                                    <strong>💻 코드 디버깅</strong><br>
+                                    <small class="text-muted">에러 메시지 스크린샷을 올리고 원인과 해결방법을 물어보세요</small>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="p-3 bg-light rounded">
+                                    <strong>🎨 UI/UX 분석</strong><br>
+                                    <small class="text-muted">디자인 화면을 올리고 사용성 개선 아이디어를 받아보세요</small>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <div class="p-3 bg-light rounded">
+                                    <strong>📊 데이터 인사이트</strong><br>
+                                    <small class="text-muted">차트나 표 화면을 올리고 핵심 인사이트를 추출하세요</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+        // 이미지 미리보기
+        document.getElementById('screen_image').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    const preview = document.getElementById('imagePreview');
+                    preview.src = ev.target.result;
+                    preview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 폼 제출 시 로딩 오버레이 표시
+        document.getElementById('analyzeForm').addEventListener('submit', function () {
+            document.getElementById('loadingOverlay').classList.add('show');
+            document.getElementById('submitBtn').disabled = true;
+        });
+    </script>
+</body>
+</html>

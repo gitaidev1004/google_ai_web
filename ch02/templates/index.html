@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini AI Chatbot</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 코드 하이라이팅 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .chat-card {
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        /* 채팅창 커스텀 스타일 */
+        #chat-window {
+            height: 500px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            scroll-behavior: smooth;
+        }
+        .chat-bubble {
+            max-width: 75%;
+            padding: 10px 15px;
+            border-radius: 20px;
+            margin-bottom: 15px;
+            word-break: break-word;
+        }
+        .user-msg {
+            background-color: #007bff;
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+        .ai-msg {
+            background-color: #e9ecef;
+            color: black;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        /* 마크다운 렌더링 스타일 */
+        .ai-msg p { margin-bottom: 0.5rem; }
+        .ai-msg p:last-child { margin-bottom: 0; }
+        .ai-msg pre {
+            background: #1e1e1e;
+            border-radius: 8px;
+            padding: 12px;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+        .ai-msg code:not(pre code) {
+            background: rgba(0,0,0,0.1);
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .ai-msg ul, .ai-msg ol {
+            padding-left: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        /* 타이핑 인디케이터 */
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: #888;
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 1.2s infinite;
+        }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-6px); }
+        }
+        /* 스피너 */
+        #loader { display: none; }
+        /* 토스트 */
+        .toast-container { z-index: 9999; }
+        /* 스크롤바 */
+        #chat-window::-webkit-scrollbar { width: 6px; }
+        #chat-window::-webkit-scrollbar-track { background: transparent; }
+        #chat-window::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+        /* 스트리밍 토글 */
+        .mode-badge {
+            font-size: 0.75rem;
+            cursor: pointer;
+            user-select: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="chat-card bg-white p-4">
+                    <!-- 헤더 -->
+                    <div class="d-flex align-items-center justify-content-between mb-4">
+                        <h3 class="mb-0">🤖 Gemini AI Assistant</h3>
+                        <div class="d-flex align-items-center gap-2">
+                            <span id="mode-badge" class="badge bg-primary mode-badge" onclick="toggleStreamMode()">
+                                스트리밍 ON
+                            </span>
+                            <div id="loader" class="spinner-border spinner-border-sm text-primary" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 채팅 창 -->
+                    <div id="chat-window" class="d-flex flex-column mb-3 border">
+                        <div class="chat-bubble ai-msg">
+                            안녕하세요! 저는 Gemini AI 어시스턴트입니다. 무엇이든 물어보세요 😊
+                        </div>
+                    </div>
+
+                    <!-- 입력창 -->
+                    <div class="input-group">
+                        <input
+                            type="text"
+                            id="user-input"
+                            class="form-control"
+                            placeholder="메시지를 입력하세요..."
+                            onkeydown="handleKeydown(event)"
+                        >
+                        <button id="send-btn" class="btn btn-primary" onclick="handleSend()">
+                            전송
+                        </button>
+                    </div>
+                    <small class="text-muted mt-1 d-block">Enter 키로 전송 | Shift+Enter 줄바꿈</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 에러 토스트 -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="error-toast" class="toast align-items-center text-bg-danger border-0" role="alert" aria-live="assertive">
+            <div class="d-flex">
+                <div class="toast-body" id="toast-message">오류가 발생했습니다.</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 라이브러리 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <script>
+        // ─────────────────────────────────────────────
+        // 전역 상태
+        // ─────────────────────────────────────────────
+        let chatHistory = [];
+        let isStreaming = true;   // 스트리밍 모드 ON/OFF
+
+        // marked.js 설정
+        marked.setOptions({ breaks: true });
+
+        // ─────────────────────────────────────────────
+        // 유틸 함수
+        // ─────────────────────────────────────────────
+        function toggleLoading(isLoading) {
+            const btn   = document.getElementById('send-btn');
+            const input = document.getElementById('user-input');
+            const spinner = document.getElementById('loader');
+            btn.disabled   = isLoading;
+            input.disabled = isLoading;
+            spinner.style.display = isLoading ? 'block' : 'none';
+        }
+
+        function scrollToBottom() {
+            const chatWindow = document.getElementById('chat-window');
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        function showErrorToast(message) {
+            document.getElementById('toast-message').innerText = message;
+            const toastEl = document.getElementById('error-toast');
+            new bootstrap.Toast(toastEl, { delay: 4000 }).show();
+        }
+
+        function toggleStreamMode() {
+            isStreaming = !isStreaming;
+            const badge = document.getElementById('mode-badge');
+            badge.textContent = isStreaming ? '스트리밍 ON' : '스트리밍 OFF';
+            badge.className = `badge mode-badge ${isStreaming ? 'bg-primary' : 'bg-secondary'}`;
+        }
+
+        // ─────────────────────────────────────────────
+        // 메시지 버블 생성
+        // ─────────────────────────────────────────────
+        function appendMessage(sender, text) {
+            const chatWindow = document.getElementById('chat-window');
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('chat-bubble', sender === 'user' ? 'user-msg' : 'ai-msg');
+
+            if (sender === 'ai') {
+                msgDiv.innerHTML = marked.parse(text);
+                // 코드 블록 하이라이팅
+                msgDiv.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+            } else {
+                msgDiv.innerText = text;
+            }
+
+            chatWindow.appendChild(msgDiv);
+            scrollToBottom();
+            return msgDiv;
+        }
+
+        function appendTypingIndicator() {
+            const chatWindow = document.getElementById('chat-window');
+            const indicator = document.createElement('div');
+            indicator.id = 'typing-indicator';
+            indicator.classList.add('chat-bubble', 'ai-msg', 'typing-indicator');
+            indicator.innerHTML = '<span></span><span></span><span></span>';
+            chatWindow.appendChild(indicator);
+            scrollToBottom();
+            return indicator;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('typing-indicator');
+            if (el) el.remove();
+        }
+
+        // ─────────────────────────────────────────────
+        // 일반 요청 (Non-streaming)
+        // ─────────────────────────────────────────────
+        async function sendMessage() {
+            const inputField = document.getElementById('user-input');
+            const message = inputField.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            inputField.value = '';
+            toggleLoading(true);
+            const indicator = appendTypingIndicator();
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message, history: chatHistory })
+                });
+
+                removeTypingIndicator();
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    showErrorToast(err.detail || '서버 오류가 발생했습니다.');
+                    return;
+                }
+
+                const data = await response.json();
+                appendMessage('ai', data.reply);
+
+                // 대화 내역 업데이트
+                chatHistory.push({ role: "user",  parts: [{ text: message }] });
+                chatHistory.push({ role: "model", parts: [{ text: data.reply }] });
+
+                // 슬라이딩 윈도우: 최신 20개 메시지만 유지
+                if (chatHistory.length > 20) {
+                    chatHistory = chatHistory.slice(-20);
+                }
+            } catch (e) {
+                removeTypingIndicator();
+                showErrorToast('네트워크 오류가 발생했습니다. 다시 시도해주세요.');
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // 스트리밍 요청
+        // ─────────────────────────────────────────────
+        async function sendMessageStream() {
+            const inputField = document.getElementById('user-input');
+            const message = inputField.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            inputField.value = '';
+            toggleLoading(true);
+            appendTypingIndicator();
+
+            try {
+                const response = await fetch('/api/chat/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message, history: chatHistory })
+                });
+
+                if (!response.ok) {
+                    removeTypingIndicator();
+                    showErrorToast('서버 오류가 발생했습니다.');
+                    return;
+                }
+
+                removeTypingIndicator();
+
+                // AI 답변이 들어갈 빈 버블 먼저 생성
+                const aiBubble = document.createElement('div');
+                aiBubble.classList.add('chat-bubble', 'ai-msg');
+                document.getElementById('chat-window').appendChild(aiBubble);
+
+                const reader  = response.body.getReader();
+                const decoder = new TextDecoder();
+                let fullAIResponse = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                fullAIResponse += data.text;
+                                // 실시간 마크다운 렌더링
+                                aiBubble.innerHTML = marked.parse(fullAIResponse);
+                                aiBubble.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+                                scrollToBottom();
+                            } catch (_) { /* 파싱 실패 무시 */ }
+                        }
+                    }
+                }
+
+                // 대화 내역 업데이트 (스트리밍 완료 후)
+                chatHistory.push({ role: "user",  parts: [{ text: message }] });
+                chatHistory.push({ role: "model", parts: [{ text: fullAIResponse }] });
+
+                if (chatHistory.length > 20) {
+                    chatHistory = chatHistory.slice(-20);
+                }
+
+            } catch (e) {
+                removeTypingIndicator();
+                showErrorToast('네트워크 오류가 발생했습니다. 다시 시도해주세요.');
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // 이벤트 핸들러
+        // ─────────────────────────────────────────────
+        function handleSend() {
+            if (isStreaming) {
+                sendMessageStream();
+            } else {
+                sendMessage();
+            }
+        }
+
+        function handleKeydown(event) {
+            // Enter: 전송 / Shift+Enter: 줄바꿈
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                handleSend();
+            }
+        }
+    </script>
+</body>
+</html>

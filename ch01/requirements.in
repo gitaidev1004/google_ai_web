@@ -1,0 +1,20 @@
+# ==============================================================
+# pip-tools용 상위 의존성 선언 파일 (requirements.in)
+# ==============================================================
+# 사용법:
+#   pip install pip-tools
+#   pip-compile requirements.in   -> requirements.txt 자동 생성
+#   pip-sync requirements.txt     -> 환경 동기화
+# ==============================================================
+
+fastapi
+uvicorn[standard]
+jinja2
+google-genai
+Pillow
+moviepy
+pydub
+librosa
+python-dotenv
+httpx
+aiofiles

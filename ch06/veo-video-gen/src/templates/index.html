@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ImageAnimator Pro - Veo 동영상 생성기</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: #eee; min-height: 100vh; }
+        .container { max-width: 800px; margin: 0 auto; padding: 40px 20px; }
+        h1 { text-align: center; font-size: 2rem; margin-bottom: 8px;
+             background: linear-gradient(135deg, #6ee7f7, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { text-align: center; color: #888; margin-bottom: 40px; }
+        .card { background: #1a1a2e; border-radius: 16px; padding: 32px; margin-bottom: 24px; border: 1px solid #2a2a4a; }
+        .upload-area { border: 2px dashed #4a4a7a; border-radius: 12px; padding: 48px; text-align: center;
+                       cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover, .upload-area.dragover { border-color: #a78bfa; background: rgba(167,139,250,0.05); }
+        .upload-area input { display: none; }
+        .upload-icon { font-size: 3rem; margin-bottom: 12px; }
+        .upload-text { color: #888; }
+        #preview { max-width: 100%; border-radius: 8px; margin-top: 16px; display: none; }
+        label { display: block; margin-bottom: 8px; font-weight: 500; color: #ccc; }
+        input[type="text"], textarea { width: 100%; padding: 12px 16px; background: #0f0f1a;
+            border: 1px solid #2a2a4a; border-radius: 8px; color: #eee; font-size: 0.95rem; }
+        .radio-group { display: flex; gap: 16px; }
+        .radio-group label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: normal; }
+        .btn { width: 100%; padding: 16px; background: linear-gradient(135deg, #6ee7f7, #a78bfa);
+               border: none; border-radius: 12px; color: #0f0f1a; font-size: 1.1rem;
+               font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+        .btn:hover { opacity: 0.9; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .status { text-align: center; padding: 16px; border-radius: 8px; display: none; }
+        .status.loading { background: rgba(110,231,247,0.1); color: #6ee7f7; display: block; }
+        .status.error { background: rgba(248,113,113,0.1); color: #f87171; display: block; }
+        video { width: 100%; border-radius: 12px; margin-top: 16px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 ImageAnimator Pro</h1>
+        <p class="subtitle">정적 이미지를 AI가 생동감 있는 동영상으로 변환합니다</p>
+
+        <div class="card">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('imageInput').click()">
+                <div class="upload-icon">🖼️</div>
+                <p class="upload-text">클릭하거나 이미지를 드래그하여 업로드<br><small>JPEG, PNG, WebP · 최대 10MB</small></p>
+                <input type="file" id="imageInput" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+            <img id="preview" alt="미리보기">
+        </div>
+
+        <div class="card">
+            <div style="margin-bottom: 20px;">
+                <label>추가 지시 사항 (선택)</label>
+                <input type="text" id="prompt" placeholder="예: 카메라가 천천히 왼쪽으로 이동합니다.">
+            </div>
+            <div style="margin-bottom: 24px;">
+                <label>동영상 길이</label>
+                <div class="radio-group">
+                    <label><input type="radio" name="duration" value="5" checked> 5초</label>
+                    <label><input type="radio" name="duration" value="8"> 8초</label>
+                    <label><input type="radio" name="duration" value="10"> 10초</label>
+                </div>
+            </div>
+            <button class="btn" id="generateBtn" onclick="generateVideo()">✨ 동영상 생성하기</button>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="card" id="resultCard" style="display:none;">
+            <label>🎥 생성된 동영상</label>
+            <video id="resultVideo" controls></video>
+            <button class="btn" id="downloadBtn" style="margin-top: 16px;">⬇️ 다운로드</button>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const imageInput = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        let selectedFile = null;
+
+        uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+        uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+        uploadArea.addEventListener('drop', e => {
+            e.preventDefault(); uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+        });
+        imageInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+        function handleFile(file) {
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = e => { preview.src = e.target.result; preview.style.display = 'block'; };
+            reader.readAsDataURL(file);
+        }
+
+        async function generateVideo() {
+            if (!selectedFile) { alert('이미지를 먼저 업로드하세요.'); return; }
+            const btn = document.getElementById('generateBtn');
+            const status = document.getElementById('status');
+            const resultCard = document.getElementById('resultCard');
+            btn.disabled = true;
+            status.className = 'status loading';
+            status.textContent = '🔄 동영상 생성 중... 잠시 기다려주세요 (30초~2분 소요)';
+            resultCard.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('image', selectedFile);
+            formData.append('prompt', document.getElementById('prompt').value);
+            formData.append('duration', document.querySelector('input[name="duration"]:checked').value);
+
+            try {
+                const resp = await fetch('/animate', { method: 'POST', body: formData });
+                if (!resp.ok) { const err = await resp.json(); throw new Error(err.error); }
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                document.getElementById('resultVideo').src = url;
+                document.getElementById('downloadBtn').onclick = () => {
+                    const a = document.createElement('a'); a.href = url; a.download = 'animated_output.mp4'; a.click();
+                };
+                resultCard.style.display = 'block';
+                status.style.display = 'none';
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = '❌ 오류: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

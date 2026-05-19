@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lyria RealTime 음악 생성기</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" crossorigin="anonymous">
+    <style>
+        body { background: #0d1117; color: #e6edf3; }
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; }
+        .status-dot {
+            width: 12px; height: 12px; border-radius: 50%;
+            display: inline-block; margin-right: 6px;
+            vertical-align: middle;
+        }
+        .dot-active   { background: #28a745; animation: pulse 1.2s infinite; }
+        .dot-inactive { background: #6c757d; }
+        .dot-error    { background: #dc3545; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: .3; }
+        }
+        .log-box {
+            height: 220px; overflow-y: auto;
+            background: #0d1117; color: #00ff88;
+            font-family: 'D2Coding', 'Courier New', monospace;
+            font-size: .78rem; padding: 12px;
+            border-radius: 8px; border: 1px solid #30363d;
+        }
+        .log-box::-webkit-scrollbar { width: 4px; }
+        .log-box::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+        .form-control, .form-select, .form-range {
+            background: #0d1117; border-color: #30363d;
+            color: #e6edf3;
+        }
+        .form-control:focus, .form-select:focus {
+            background: #0d1117; border-color: #58a6ff;
+            color: #e6edf3; box-shadow: 0 0 0 .2rem rgba(88,166,255,.25);
+        }
+        .form-select option { background: #161b22; }
+        label { color: #8b949e; }
+        .bpm-display { font-size: 1.4rem; font-weight: 700; color: #58a6ff; }
+    </style>
+</head>
+<body>
+    <div class="container py-4" style="max-width: 720px">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold">🎶 Lyria Real Time</h2>
+            <p class="text-muted small">실시간 AI 음악 스트리밍 시뮬레이터</p>
+            <span class="badge bg-warning text-dark">
+                ⚠ 현재 더미 데이터로 동작 — 실제 Lyria API 출시 후 교체 필요
+            </span>
+        </div>
+
+        <!-- 설정 카드 -->
+        <div class="card p-4 mb-3">
+            <div class="mb-3">
+                <label class="form-label fw-bold" for="prompt">🎵 음악 프롬프트 (Weighted Prompt)</label>
+                <input type="text" class="form-control" id="prompt"
+                       value="minimal techno"
+                       placeholder="예: smooth jazz, epic orchestral, ambient chill">
+                <div class="form-text text-muted mt-1">
+                    스타일 키워드를 입력하세요. 스트리밍 중에도 변경 가능합니다.
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-bold">
+                    🥁 BPM:
+                    <span class="bpm-display" id="bpmVal">120</span>
+                </label>
+                <input type="range" class="form-range" id="bpm"
+                       min="60" max="200" value="120"
+                       oninput="document.getElementById('bpmVal').textContent = this.value">
+                <div class="d-flex justify-content-between text-muted small">
+                    <span>60 (느림)</span>
+                    <span>130 (중간)</span>
+                    <span>200 (빠름)</span>
+                </div>
+            </div>
+
+            <!-- 장르 프리셋 -->
+            <div class="mb-3">
+                <label class="form-label">⚡ 빠른 프리셋</label>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('minimal techno', 128)">Techno</button>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('smooth jazz', 88)">Jazz</button>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('lo-fi hip hop chill', 80)">Lo-Fi</button>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('epic orchestral cinematic', 120)">Epic</button>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('ambient meditation peaceful', 60)">Ambient</button>
+                    <button class="btn btn-sm btn-outline-secondary"
+                            onclick="setPreset('upbeat pop energetic', 128)">Pop</button>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button id="btnStart" class="btn btn-success flex-fill"
+                        onclick="startStream()">
+                    ▶ 스트리밍 시작
+                </button>
+                <button id="btnUpdate" class="btn btn-warning flex-fill" disabled
+                        onclick="updatePrompt()">
+                    🔄 프롬프트 변경
+                </button>
+                <button id="btnStop" class="btn btn-danger flex-fill" disabled
+                        onclick="stopStream()">
+                    ■ 중지
+                </button>
+            </div>
+        </div>
+
+        <!-- 상태 카드 -->
+        <div class="card p-4">
+            <div class="d-flex align-items-center mb-3">
+                <span id="statusDot" class="status-dot dot-inactive"></span>
+                <span id="statusText" class="fw-bold">대기 중</span>
+            </div>
+            <div class="row mb-3 text-center">
+                <div class="col-4">
+                    <div class="text-muted small">수신 청크</div>
+                    <div class="fw-bold fs-5" id="chunkCount">0</div>
+                </div>
+                <div class="col-4">
+                    <div class="text-muted small">수신 데이터</div>
+                    <div class="fw-bold fs-5" id="dataSize">0 KB</div>
+                </div>
+                <div class="col-4">
+                    <div class="text-muted small">현재 프롬프트</div>
+                    <div class="fw-bold fs-6 text-truncate" id="currentPrompt">-</div>
+                </div>
+            </div>
+            <div id="logBox" class="log-box"></div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+    let socket = null;
+    let chunkCount = 0;
+    let totalBytes = 0;
+
+    function log(msg, type = 'info') {
+        const box = document.getElementById('logBox');
+        const ts  = new Date().toLocaleTimeString('ko-KR');
+        const color = type === 'error' ? '#ff6b6b' : type === 'warn' ? '#ffd93d' : '#00ff88';
+        box.innerHTML += `<span style="color:${color}">[${ts}] ${msg}</span>\n`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function setStatus(state, text) {
+        const dot  = document.getElementById('statusDot');
+        const span = document.getElementById('statusText');
+        dot.className  = 'status-dot dot-' + state;
+        span.textContent = text;
+    }
+
+    function setPreset(prompt, bpm) {
+        document.getElementById('prompt').value = prompt;
+        document.getElementById('bpm').value    = bpm;
+        document.getElementById('bpmVal').textContent = bpm;
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            updatePrompt();
+        }
+    }
+
+    function startStream() {
+        if (socket && socket.readyState === WebSocket.OPEN) return;
+
+        const wsUrl = `ws://${window.location.host}/ws/music`;
+        socket = new WebSocket(wsUrl);
+        chunkCount = 0; totalBytes = 0;
+        document.getElementById('chunkCount').textContent = '0';
+        document.getElementById('dataSize').textContent   = '0 KB';
+
+        socket.onopen = () => {
+            log('WebSocket 연결 성공');
+            const cfg = {
+                prompt: document.getElementById('prompt').value,
+                bpm:    parseInt(document.getElementById('bpm').value)
+            };
+            socket.send(JSON.stringify(cfg));
+            setStatus('active', '연결됨 — 설정 전송 완료');
+            document.getElementById('btnStart').disabled  = true;
+            document.getElementById('btnUpdate').disabled = false;
+            document.getElementById('btnStop').disabled   = false;
+        };
+
+        socket.onmessage = (e) => {
+            if (typeof e.data === 'string') {
+                const d = JSON.parse(e.data);
+                if (d.type === 'started') {
+                    setStatus('active', `스트리밍 중 — "${d.prompt}" @ ${d.bpm} BPM`);
+                    document.getElementById('currentPrompt').textContent = d.prompt;
+                    log(`생성 시작 — 프롬프트: "${d.prompt}" | BPM: ${d.bpm}`);
+                } else if (d.type === 'updated') {
+                    setStatus('active', `업데이트됨 — "${d.prompt}" @ ${d.bpm} BPM`);
+                    document.getElementById('currentPrompt').textContent = d.prompt;
+                    log(`프롬프트 변경 완료: "${d.prompt}"`, 'warn');
+                }
+            } else {
+                // 이진 오디오 청크 수신
+                chunkCount++;
+                totalBytes += e.data.size;
+                document.getElementById('chunkCount').textContent = chunkCount;
+                document.getElementById('dataSize').textContent =
+                    (totalBytes / 1024).toFixed(1) + ' KB';
+                if (chunkCount % 20 === 0) {
+                    log(`청크 ${chunkCount}개 누적 수신 (${(totalBytes / 1024).toFixed(1)} KB)`);
+                }
+                // 실제 Lyria 연동 시: Web Audio API로 청크를 디코딩하여 재생
+                // const audioCtx = new AudioContext();
+                // audioCtx.decodeAudioData(await e.data.arrayBuffer(), buf => {
+                //     const src = audioCtx.createBufferSource();
+                //     src.buffer = buf;
+                //     src.connect(audioCtx.destination);
+                //     src.start();
+                // });
+            }
+        };
+
+        socket.onclose = (e) => {
+            setStatus('inactive', `연결 종료 (코드: ${e.code})`);
+            log(`WebSocket 연결 종료 — 코드: ${e.code}`);
+            document.getElementById('btnStart').disabled  = false;
+            document.getElementById('btnUpdate').disabled = true;
+            document.getElementById('btnStop').disabled   = true;
+        };
+
+        socket.onerror = () => {
+            setStatus('error', '연결 오류');
+            log('WebSocket 오류가 발생했습니다. 서버 상태를 확인하세요.', 'error');
+        };
+    }
+
+    function updatePrompt() {
+        if (!socket || socket.readyState !== WebSocket.OPEN) return;
+        const payload = {
+            type:   'update_prompt',
+            prompt: document.getElementById('prompt').value,
+            bpm:    parseInt(document.getElementById('bpm').value)
+        };
+        socket.send(JSON.stringify(payload));
+        log(`프롬프트 변경 요청: "${payload.prompt}" @ ${payload.bpm} BPM`, 'warn');
+    }
+
+    function stopStream() {
+        if (socket) {
+            socket.close(1000, 'User requested stop');
+            log('스트리밍 중지 요청');
+        }
+    }
+    </script>
+</body>
+</html>

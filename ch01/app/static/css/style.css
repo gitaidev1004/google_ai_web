@@ -1,0 +1,192 @@
+/* ============================================================
+   Google AI Studio PBL - 기본 스타일시트
+   ============================================================ */
+
+:root {
+    --primary:   #4285F4;   /* Google Blue */
+    --secondary: #34A853;   /* Google Green */
+    --accent:    #FBBC04;   /* Google Yellow */
+    --danger:    #EA4335;   /* Google Red */
+    --info:      #00BCD4;
+    --bg:        #F8F9FA;
+    --card-bg:   #FFFFFF;
+    --text:      #202124;
+    --muted:     #5F6368;
+    --border:    #DADCE0;
+    --radius:    12px;
+    --shadow:    0 2px 12px rgba(0,0,0,0.1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Segoe UI', 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+/* ── 헤더 ── */
+header {
+    background: linear-gradient(135deg, var(--primary), #1a73e8);
+    color: #fff;
+    padding: 2rem;
+    text-align: center;
+}
+header h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+header p  { opacity: 0.85; font-size: 1rem; }
+
+/* ── 메인 컨텐츠 ── */
+main {
+    max-width: 860px;
+    margin: 2rem auto;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* ── 카드 ── */
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow);
+}
+.card h2 {
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+    color: var(--primary);
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 0.5rem;
+}
+
+/* ── 폼 요소 ── */
+.form-group {
+    margin-bottom: 1rem;
+}
+.form-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+}
+.form-group select,
+.form-group textarea,
+.form-group input[type="text"] {
+    width: 100%;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: var(--text);
+    background: #fff;
+    transition: border-color 0.2s;
+}
+.form-group select:focus,
+.form-group textarea:focus,
+.form-group input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(66,133,244,0.15);
+}
+.form-group textarea { resize: vertical; }
+
+/* ── 버튼 ── */
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.4rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+}
+.btn:hover   { opacity: 0.88; }
+.btn:active  { transform: scale(0.97); }
+.btn-primary   { background: var(--primary);   color: #fff; }
+.btn-secondary { background: var(--secondary); color: #fff; }
+.btn-info      { background: var(--info);      color: #fff; }
+.btn-success   { background: #34A853;          color: #fff; }
+
+/* ── 결과 박스 ── */
+.result-box {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: #F1F3F4;
+    border-radius: 8px;
+    border-left: 4px solid var(--primary);
+    font-size: 0.95rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.result-box.error   { border-color: var(--danger);    background: #FDE8E7; }
+.result-box.success { border-color: var(--secondary); background: #E6F4EA; }
+.result-box img {
+    max-width: 100%;
+    border-radius: 8px;
+    margin-top: 0.5rem;
+}
+.hidden { display: none; }
+
+/* ── 로딩 스피너 ── */
+.spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── 모델 테이블 ── */
+.model-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.model-table th {
+    background: var(--primary);
+    color: #fff;
+    padding: 0.5rem 0.8rem;
+    text-align: left;
+}
+.model-table td {
+    padding: 0.45rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+}
+.model-table tr:hover td { background: #F1F3F4; }
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #fff;
+}
+.badge-blue   { background: var(--primary); }
+.badge-green  { background: var(--secondary); }
+.badge-yellow { background: #F9AB00; }
+.badge-red    { background: var(--danger); }
+
+/* ── 푸터 ── */
+footer {
+    text-align: center;
+    padding: 1.5rem;
+    color: var(--muted);
+    font-size: 0.88rem;
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+}
+footer a { color: var(--primary); text-decoration: none; }
+footer a:hover { text-decoration: underline; }
+
+/* ── 반응형 ── */
+@media (max-width: 600px) {
+    header h1 { font-size: 1.4rem; }
+    .btn { width: 100%; text-align: center; }
+}

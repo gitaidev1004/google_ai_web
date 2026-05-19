@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Creative Studio</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-shadow: 0 8px 32px rgba(0,0,0,0.12);
+        }
+
+        body {
+            background: #0f0f1a;
+            color: #e8e8f0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+        }
+
+        .studio-header {
+            background: var(--primary-gradient);
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .studio-header h1 {
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .control-card {
+            background: #1a1a2e;
+            border: 1px solid #2d2d4e;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: var(--card-shadow);
+        }
+
+        .preview-card {
+            background: #1a1a2e;
+            border: 2px dashed #2d2d4e;
+            border-radius: 16px;
+            min-height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: border-color 0.3s ease;
+            position: relative;
+        }
+
+        .preview-card.active {
+            border-color: #667eea;
+            border-style: solid;
+        }
+
+        .preview-card img,
+        .preview-card video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 14px;
+        }
+
+        .preview-placeholder {
+            text-align: center;
+            color: #555580;
+        }
+
+        .preview-placeholder i {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .asset-label {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #a0a0c0;
+            margin-bottom: 0.5rem;
+            display: block;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .progress {
+            height: 28px;
+            border-radius: 14px;
+            background: #2d2d4e;
+        }
+
+        .progress-bar {
+            border-radius: 14px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            background: var(--primary-gradient);
+            transition: width 0.6s ease;
+        }
+
+        #scenario {
+            background: #0f0f1a;
+            border: 1px solid #2d2d4e;
+            color: #e8e8f0;
+            border-radius: 12px;
+            resize: none;
+        }
+
+        #scenario:focus {
+            background: #0f0f1a;
+            border-color: #667eea;
+            color: #e8e8f0;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .btn-generate {
+            background: var(--primary-gradient);
+            border: none;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: 0.3px;
+            padding: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-generate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+        }
+
+        .btn-generate:disabled {
+            opacity: 0.6;
+            transform: none;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .status-idle     { background: #2d2d4e; color: #8888aa; }
+        .status-working  { background: #1e3a5f; color: #5ba4cf; }
+        .status-done     { background: #1a3a2a; color: #4caf50; }
+        .status-error    { background: #3a1a1a; color: #ef5350; }
+
+        .log-panel {
+            background: #0a0a14;
+            border: 1px solid #2d2d4e;
+            border-radius: 12px;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.78rem;
+            color: #7070a0;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .audio-player {
+            width: 100%;
+            margin-top: 0.5rem;
+            border-radius: 8px;
+            accent-color: #667eea;
+        }
+
+        .share-btn {
+            border-radius: 8px;
+            font-size: 0.85rem;
+            padding: 0.4rem 1rem;
+        }
+
+        /* 탭 스타일 */
+        .nav-pills .nav-link {
+            color: #8888aa;
+            border-radius: 8px;
+            font-size: 0.85rem;
+        }
+        .nav-pills .nav-link.active {
+            background: var(--primary-gradient);
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+<!-- 헤더 -->
+<header class="studio-header">
+    <div class="container text-center">
+        <h1 class="display-5 mb-1">🎬 AI Creative Studio</h1>
+        <p class="mb-0 opacity-75">Nano Banana · Gemini TTS · Lyria · Veo 3.1 통합 멀티미디어 플랫폼</p>
+    </div>
+</header>
+
+<div class="container pb-5">
+    <div class="row g-4">
+
+        <!-- ── 좌측 제어 패널 ── -->
+        <div class="col-lg-4">
+            <div class="control-card">
+                <label class="form-label fw-bold mb-1">
+                    <i class="bi bi-pencil-square me-1"></i> 영상 시나리오 입력
+                </label>
+                <textarea id="scenario" class="form-control mb-3" rows="7"
+                    placeholder="예: 네온 사인이 가득한 미래 도시의 밤, 사이버펑크 스타일의 오토바이가 도로를 질주한다. 웅장한 신디사이저 음악과 함께 저음의 남성 나레이션이 세계관을 설명한다."></textarea>
+
+                <!-- 옵션 -->
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">화면 비율</label>
+                        <select id="ratio" class="form-select form-select-sm"
+                            style="background:#0f0f1a;border-color:#2d2d4e;color:#e8e8f0">
+                            <option value="16:9">16:9 (영상)</option>
+                            <option value="1:1">1:1 (정방형)</option>
+                            <option value="4:3">4:3 (클래식)</option>
+                            <option value="9:16">9:16 (세로)</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">나레이션 음성</label>
+                        <select id="voice" class="form-select form-select-sm"
+                            style="background:#0f0f1a;border-color:#2d2d4e;color:#e8e8f0">
+                            <option value="Charon">Charon (남성, 차분)</option>
+                            <option value="Kore">Kore (여성, 부드러움)</option>
+                            <option value="Fenrir">Fenrir (남성, 강렬)</option>
+                            <option value="Aoede">Aoede (여성, 활기)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button id="generate-btn" class="btn btn-generate btn-primary w-100 mb-3"
+                    onclick="startGeneration()">
+                    <i class="bi bi-stars me-2"></i>콘텐츠 생성 시작
+                </button>
+
+                <!-- 진행률 -->
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <small class="fw-bold text-muted">작업 진행률</small>
+                        <span id="status-badge" class="status-badge status-idle">대기 중</span>
+                    </div>
+                    <div class="progress mb-2">
+                        <div id="main-progress" class="progress-bar progress-bar-striped progress-bar-animated"
+                            role="progressbar" style="width: 0%;">0%</div>
+                    </div>
+                    <small id="status-text" class="text-muted d-block text-center">시나리오를 입력하고 생성을 시작하세요</small>
+                </div>
+
+                <!-- 로그 -->
+                <div class="log-panel" id="log-panel">
+                    <div id="log-content">// 로그 출력 영역</div>
+                </div>
+            </div>
+
+            <!-- BGM 스트리밍 테스트 -->
+            <div class="control-card mt-3">
+                <label class="fw-bold mb-2 d-block">
+                    <i class="bi bi-music-note-beamed me-1"></i> BGM 스트리밍 테스트
+                </label>
+                <input id="bgm-theme" type="text" class="form-control form-control-sm mb-2"
+                    placeholder="예: epic cinematic orchestral"
+                    style="background:#0f0f1a;border-color:#2d2d4e;color:#e8e8f0">
+                <button class="btn btn-outline-secondary btn-sm w-100" onclick="streamBGM()">
+                    <i class="bi bi-play-fill me-1"></i>BGM 스트리밍
+                </button>
+                <audio id="bgm-player" class="audio-player mt-2" controls style="display:none"></audio>
+            </div>
+        </div>
+
+        <!-- ── 우측 미리보기 ── -->
+        <div class="col-lg-8">
+
+            <!-- 탭 -->
+            <ul class="nav nav-pills mb-3" id="previewTab">
+                <li class="nav-item">
+                    <button class="nav-link active" data-tab="all" onclick="switchTab('all', this)">전체 보기</button>
+                </li>
+                <li class="nav-item ms-1">
+                    <button class="nav-link" data-tab="image" onclick="switchTab('image', this)">🎨 이미지</button>
+                </li>
+                <li class="nav-item ms-1">
+                    <button class="nav-link" data-tab="audio" onclick="switchTab('audio', this)">🎙️ 오디오</button>
+                </li>
+                <li class="nav-item ms-1">
+                    <button class="nav-link" data-tab="video" onclick="switchTab('video', this)">🎬 비디오</button>
+                </li>
+            </ul>
+
+            <div class="row g-3" id="preview-all">
+                <!-- 이미지 -->
+                <div class="col-md-6" id="tab-image">
+                    <span class="asset-label">🎨 생성 이미지 (Nano Banana)</span>
+                    <div id="image-preview" class="preview-card">
+                        <div class="preview-placeholder">
+                            <i class="bi bi-image"></i>
+                            <small>이미지 대기 중</small>
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-secondary share-btn mt-2 w-100" id="share-image"
+                        style="display:none" onclick="shareAsset('image')">
+                        <i class="bi bi-share me-1"></i>공유
+                    </button>
+                </div>
+
+                <!-- 오디오 -->
+                <div class="col-md-6" id="tab-audio">
+                    <span class="asset-label">🎙️ 나레이션 (Gemini TTS)</span>
+                    <div id="audio-preview" class="preview-card p-3">
+                        <div class="preview-placeholder">
+                            <i class="bi bi-mic"></i>
+                            <small>오디오 대기 중</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 비디오 -->
+                <div class="col-12" id="tab-video">
+                    <span class="asset-label">🎬 메인 비디오 (Veo 3.1)</span>
+                    <div id="video-preview" class="preview-card" style="min-height:320px">
+                        <div class="preview-placeholder">
+                            <i class="bi bi-camera-video"></i>
+                            <small>비디오 대기 중</small>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-2">
+                        <button class="btn btn-outline-secondary share-btn flex-fill" id="share-video"
+                            style="display:none" onclick="shareAsset('video')">
+                            <i class="bi bi-share me-1"></i>공유 링크 복사
+                        </button>
+                        <button class="btn btn-outline-secondary share-btn flex-fill" id="download-video"
+                            style="display:none" onclick="downloadAsset('video')">
+                            <i class="bi bi-download me-1"></i>다운로드
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/ws_handler.js"></script>
+</body>
+</html>

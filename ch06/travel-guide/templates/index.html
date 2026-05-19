@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>멀티모달 여행 가이드 AI</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #070d1a; color: #e2e8f0; min-height: 100vh; }
+        .container { max-width: 960px; margin: 0 auto; padding: 40px 20px; }
+        h1 { text-align: center; font-size: 2.2rem; margin-bottom: 8px;
+             background: linear-gradient(135deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { text-align: center; color: #64748b; margin-bottom: 40px; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+        .tab { flex: 1; padding: 12px; border: 1px solid #1e293b; border-radius: 10px; text-align: center;
+               cursor: pointer; transition: all 0.2s; color: #64748b; font-weight: 500; }
+        .tab.active { background: rgba(56,189,248,0.1); border-color: #38bdf8; color: #38bdf8; }
+        .panel { display: none; }
+        .panel.active { display: block; }
+        .card { background: #0f1726; border-radius: 16px; padding: 28px; margin-bottom: 20px; border: 1px solid #1e293b; }
+        .card h2 { font-size: 0.85rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+        .upload-area { border: 2px dashed #1e293b; border-radius: 12px; padding: 40px;
+                       text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover { border-color: #38bdf8; background: rgba(56,189,248,0.04); }
+        .upload-area input { display: none; }
+        #travelPreview { max-width: 100%; max-height: 280px; border-radius: 8px; margin-top: 16px; display: none; object-fit: contain; }
+        .chat-area { height: 400px; overflow-y: auto; padding: 16px; background: #070d1a; border-radius: 10px; margin-bottom: 12px; }
+        .msg { margin-bottom: 16px; }
+        .msg.user .bubble { background: rgba(56,189,248,0.15); border-radius: 12px 12px 4px 12px; padding: 12px 16px; display: inline-block; max-width: 80%; float: right; clear: both; }
+        .msg.ai .bubble { background: #0f1726; border: 1px solid #1e293b; border-radius: 12px 12px 12px 4px; padding: 12px 16px; max-width: 90%; clear: both; line-height: 1.7; white-space: pre-wrap; }
+        .chat-input { display: flex; gap: 8px; }
+        textarea { flex: 1; padding: 12px; background: #0f1726; border: 1px solid #1e293b;
+                   border-radius: 10px; color: #e2e8f0; resize: none; font-family: inherit; font-size: 0.95rem; }
+        .btn { padding: 12px 24px; background: linear-gradient(135deg, #38bdf8, #818cf8);
+               border: none; border-radius: 10px; color: #070d1a; font-weight: 700; cursor: pointer; }
+        .btn-full { width: 100%; padding: 16px; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .location-card { background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.3);
+                         border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+        .location-title { font-size: 1.3rem; font-weight: 700; color: #38bdf8; }
+        .guide-content { line-height: 1.8; white-space: pre-wrap; }
+        .sources { margin-top: 12px; }
+        .source-tag { display: inline-block; padding: 3px 10px; border-radius: 20px;
+                      background: rgba(129,140,248,0.15); color: #818cf8; font-size: 0.8rem; margin: 3px; }
+        .status { padding: 12px; border-radius: 8px; text-align: center; display: none; }
+        .status.loading { background: rgba(56,189,248,0.1); color: #38bdf8; display: block; }
+        .status.error { background: rgba(248,113,113,0.1); color: #f87171; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗺️ 멀티모달 여행 가이드 AI</h1>
+        <p class="subtitle">사진 또는 텍스트로 세계 어디든 여행 정보를 찾아드립니다</p>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('photo')">📷 사진으로 탐색</div>
+            <div class="tab" onclick="switchTab('chat')">💬 텍스트로 질문</div>
+        </div>
+
+        <!-- 사진 탭 -->
+        <div class="panel active" id="photoPanel">
+            <div class="card">
+                <h2>🖼️ 여행지 사진 업로드</h2>
+                <div class="upload-area" onclick="document.getElementById('travelImg').click()">
+                    <div style="font-size:2.5rem;margin-bottom:8px;">✈️</div>
+                    <p>여행지 사진을 업로드하면 AI가 장소를 인식하고 가이드를 제공합니다<br>
+                       <small style="color:#64748b">JPEG · PNG · WebP · 최대 10MB</small></p>
+                    <input type="file" id="travelImg" accept=".jpg,.jpeg,.png,.webp">
+                </div>
+                <img id="travelPreview" alt="여행지 미리보기">
+            </div>
+            <button class="btn btn-full" id="exploreBtn" onclick="doExplore()">🔍 장소 인식 및 가이드 받기</button>
+            <div class="status" id="photoStatus"></div>
+
+            <div id="photoResult" style="display:none; margin-top:20px;">
+                <div class="card">
+                    <h2>📍 인식된 장소</h2>
+                    <div class="location-card">
+                        <div class="location-title" id="locationTitle"></div>
+                        <div style="color:#64748b;margin-top:4px;" id="locationSub"></div>
+                    </div>
+                    <div class="guide-content" id="guideContent"></div>
+                    <div class="sources" id="photoSources"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 채팅 탭 -->
+        <div class="panel" id="chatPanel">
+            <div class="card">
+                <h2>💬 여행 질문하기</h2>
+                <div class="chat-area" id="chatArea">
+                    <div class="msg ai"><div class="bubble">안녕하세요! 여행 가이드 AI입니다. 가고 싶은 여행지나 궁금한 여행 정보를 질문해 주세요. 😊</div></div>
+                </div>
+                <div class="chat-input">
+                    <textarea id="chatInput" rows="3" placeholder="예: 도쿄 여행 3박 4일 추천 코스를 알려줘" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doChat();}"></textarea>
+                    <button class="btn" id="chatBtn" onclick="doChat()">전송</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'photo')));
+            document.getElementById('photoPanel').classList.toggle('active', tab === 'photo');
+            document.getElementById('chatPanel').classList.toggle('active', tab === 'chat');
+        }
+
+        let travelFile = null;
+        document.getElementById('travelImg').addEventListener('change', e => {
+            travelFile = e.target.files[0];
+            if (travelFile) {
+                const r = new FileReader();
+                r.onload = ev => { const img = document.getElementById('travelPreview'); img.src = ev.target.result; img.style.display = 'block'; };
+                r.readAsDataURL(travelFile);
+            }
+        });
+
+        async function doExplore() {
+            if (!travelFile) { alert('여행지 사진을 먼저 업로드하세요.'); return; }
+            const btn = document.getElementById('exploreBtn');
+            const status = document.getElementById('photoStatus');
+            btn.disabled = true;
+            status.className = 'status loading';
+            status.textContent = '🔄 장소를 인식하고 가이드를 준비하는 중...';
+            document.getElementById('photoResult').style.display = 'none';
+
+            const fd = new FormData();
+            fd.append('image', travelFile);
+            try {
+                const res = await fetch('/analyze-image', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+                const loc = data.location;
+                document.getElementById('locationTitle').textContent = `${loc.location} (${loc.location_en})`;
+                document.getElementById('locationSub').textContent = `${loc.city || ''} · ${loc.country} · 신뢰도 ${Math.round(loc.confidence * 100)}%`;
+                document.getElementById('guideContent').textContent = data.guide;
+                document.getElementById('photoSources').innerHTML = data.sources.length
+                    ? '<p style="color:#64748b;font-size:0.8rem;margin-bottom:6px;">참고 문서:</p>' + data.sources.map(s => `<span class="source-tag">📄 ${s}</span>`).join('')
+                    : '';
+                document.getElementById('photoResult').style.display = 'block';
+                status.style.display = 'none';
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = '❌ 오류: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function doChat() {
+            const input = document.getElementById('chatInput');
+            const q = input.value.trim();
+            if (!q) return;
+            const chatArea = document.getElementById('chatArea');
+            const btn = document.getElementById('chatBtn');
+            chatArea.innerHTML += `<div class="msg user"><div class="bubble">${q}</div></div>`;
+            input.value = '';
+            btn.disabled = true;
+            chatArea.innerHTML += `<div class="msg ai" id="loadingMsg"><div class="bubble" style="color:#64748b">🔄 답변 생성 중...</div></div>`;
+            chatArea.scrollTop = chatArea.scrollHeight;
+            try {
+                const res = await fetch('/ask', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({question: q}) });
+                const data = await res.json();
+                document.getElementById('loadingMsg').remove();
+                const sources = data.sources && data.sources.length
+                    ? `\n\n<div class="sources">${data.sources.map(s=>`<span class="source-tag">📄 ${s}</span>`).join('')}</div>` : '';
+                chatArea.innerHTML += `<div class="msg ai"><div class="bubble">${(data.answer||data.error||'오류 발생').replace(/</g,'&lt;')}${sources}</div></div>`;
+            } catch (e) {
+                document.getElementById('loadingMsg').remove();
+                chatArea.innerHTML += `<div class="msg ai"><div class="bubble" style="color:#f87171">❌ 오류: ${e.message}</div></div>`;
+            } finally {
+                btn.disabled = false;
+                chatArea.scrollTop = chatArea.scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+jinja2
+google-generativeai
+opencv-python-headless
+Pillow
+python-dotenv
+python-multipart

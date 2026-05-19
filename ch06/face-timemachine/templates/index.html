@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face TimeMachine - AI 나이 변환</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; min-height: 100vh; }
+        .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+        h1 { text-align: center; font-size: 2.2rem; margin-bottom: 8px;
+             background: linear-gradient(135deg, #f97316, #ec4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { text-align: center; color: #8b949e; margin-bottom: 40px; }
+        .card { background: #161b22; border-radius: 16px; padding: 28px; margin-bottom: 20px; border: 1px solid #30363d; }
+        .card h2 { font-size: 1rem; color: #8b949e; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 1px; }
+        .upload-area { border: 2px dashed #30363d; border-radius: 12px; padding: 40px;
+                       text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover { border-color: #f97316; background: rgba(249,115,22,0.05); }
+        .upload-area input { display: none; }
+        .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .compare img { width: 100%; border-radius: 8px; aspect-ratio: 1; object-fit: cover; background: #0d1117; }
+        .age-section { display: flex; align-items: center; gap: 16px; }
+        input[type="range"] { flex: 1; accent-color: #f97316; }
+        .age-display { font-size: 2rem; font-weight: 700; color: #f97316; min-width: 60px; text-align: center; }
+        .btn { width: 100%; padding: 16px; background: linear-gradient(135deg, #f97316, #ec4899);
+               border: none; border-radius: 12px; color: #fff; font-size: 1.1rem;
+               font-weight: 700; cursor: pointer; transition: opacity 0.2s; margin-top: 8px; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+        .info-item { background: #0d1117; border-radius: 8px; padding: 12px; text-align: center; }
+        .info-item .label { font-size: 0.7rem; color: #8b949e; text-transform: uppercase; }
+        .info-item .value { font-size: 1rem; font-weight: 600; color: #e6edf3; margin-top: 4px; }
+        .status { padding: 14px; border-radius: 8px; text-align: center; margin-top: 12px; display: none; }
+        .status.loading { background: rgba(249,115,22,0.1); color: #f97316; display: block; }
+        .status.error { background: rgba(248,113,113,0.1); color: #f87171; display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⏳ Face TimeMachine</h1>
+        <p class="subtitle">AI가 당신의 과거 또는 미래 모습을 상상합니다</p>
+
+        <div class="card">
+            <h2>📸 사진 업로드</h2>
+            <div class="upload-area" onclick="document.getElementById('imgInput').click()">
+                <div style="font-size:2.5rem;margin-bottom:8px;">🤳</div>
+                <p>클릭하여 얼굴 사진 업로드<br><small style="color:#8b949e">JPEG · PNG · WebP · 최대 10MB</small></p>
+                <input type="file" id="imgInput" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🎯 목표 나이 설정</h2>
+            <div class="age-section">
+                <span style="color:#8b949e">0세</span>
+                <input type="range" id="ageSlider" min="0" max="100" value="30" oninput="document.getElementById('ageVal').textContent=this.value+'세'">
+                <span style="color:#8b949e">100세</span>
+                <div class="age-display" id="ageVal">30세</div>
+            </div>
+        </div>
+
+        <button class="btn" id="transformBtn" onclick="doTransform()">✨ 나이 변환하기</button>
+        <div class="status" id="status"></div>
+
+        <div class="card" id="resultCard" style="display:none; margin-top:20px;">
+            <h2>🔄 변환 결과</h2>
+            <div class="compare">
+                <div><p style="text-align:center;color:#8b949e;margin-bottom:8px">원본</p><img id="origImg" alt="원본"></div>
+                <div><p style="text-align:center;color:#f97316;margin-bottom:8px" id="targetLabel">변환</p><img id="resultImg" alt="변환 결과"></div>
+            </div>
+            <div class="info-grid" id="faceInfo"></div>
+            <button class="btn" id="dlBtn" style="margin-top:16px;">⬇️ 변환 이미지 저장</button>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        document.getElementById('imgInput').addEventListener('change', e => {
+            selectedFile = e.target.files[0];
+            if (selectedFile) {
+                const r = new FileReader();
+                r.onload = ev => { document.getElementById('origImg').src = ev.target.result; };
+                r.readAsDataURL(selectedFile);
+            }
+        });
+
+        async function doTransform() {
+            if (!selectedFile) { alert('먼저 사진을 업로드하세요.'); return; }
+            const age = document.getElementById('ageSlider').value;
+            const btn = document.getElementById('transformBtn');
+            const status = document.getElementById('status');
+            btn.disabled = true;
+            status.className = 'status loading';
+            status.textContent = `🔄 ${age}세 얼굴 생성 중... (약 30초 소요)`;
+            document.getElementById('resultCard').style.display = 'none';
+
+            const fd = new FormData();
+            fd.append('image', selectedFile);
+            fd.append('age', age);
+
+            try {
+                const res = await fetch('/transform', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+
+                document.getElementById('resultImg').src = data.image;
+                document.getElementById('targetLabel').textContent = `${data.target_age}세 변환`;
+                document.getElementById('resultCard').style.display = 'block';
+                status.style.display = 'none';
+
+                // 얼굴 분석 정보 표시
+                const fi = data.face_info;
+                const infoItems = [
+                    { label: '추정 나이', value: fi.estimated_age + '세' },
+                    { label: '성별', value: fi.gender },
+                    { label: '얼굴형', value: fi.face_shape },
+                    { label: '피부톤', value: fi.skin_tone },
+                    { label: '사진 스타일', value: fi.photo_style },
+                ];
+                document.getElementById('faceInfo').innerHTML = infoItems.map(i =>
+                    `<div class="info-item"><div class="label">${i.label}</div><div class="value">${i.value}</div></div>`
+                ).join('');
+
+                document.getElementById('dlBtn').onclick = () => {
+                    const a = document.createElement('a');
+                    a.href = data.image; a.download = `face_${age}y.png`; a.click();
+                };
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = '❌ 오류: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

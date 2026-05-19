@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lyria 3 음악 생성기</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" crossorigin="anonymous">
+    <style>
+        body { background: #f0f2f5; }
+        .card { border-radius: 14px; box-shadow: 0 2px 16px rgba(0,0,0,.08); }
+        .navbar-brand { font-weight: 700; }
+        .genre-btn { font-size: .8rem; }
+        #loadingOverlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,.5);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #fff;
+        }
+        #loadingOverlay.show { display: flex; }
+        .progress-bar-animated { animation: progress-bar-stripes .75s linear infinite; }
+    </style>
+</head>
+<body>
+    <!-- 로딩 오버레이 -->
+    <div id="loadingOverlay">
+        <div class="spinner-border text-light mb-3" style="width:3rem;height:3rem;"></div>
+        <h5>🎵 음악을 생성하는 중입니다...</h5>
+        <p class="text-white-50 small">AI가 작곡 중입니다. 잠시 기다려주세요. (최대 수십 초 소요)</p>
+        <div class="progress mt-2" style="width:300px">
+            <div class="progress-bar progress-bar-striped progress-bar-animated w-100"></div>
+        </div>
+    </div>
+
+    <nav class="navbar navbar-dark" style="background:#6f42c1;">
+        <div class="container">
+            <span class="navbar-brand">🎼 Lyria 3 음악 생성기</span>
+            <span class="text-white-50 small">AI 작곡 서비스</span>
+        </div>
+    </nav>
+
+    <div class="container py-4" style="max-width:800px">
+
+        <form method="post" action="/generate" onsubmit="showLoading()">
+            <div class="card p-4 mb-4">
+                <h5 class="fw-bold mb-3">🎵 음악 생성 설정</h5>
+
+                <!-- 프롬프트 -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        음악 프롬프트 <span class="text-danger">*</span>
+                    </label>
+                    <textarea name="prompt" class="form-control" rows="3"
+                        placeholder="예: calm piano music for studying, epic cinematic orchestral..."
+                        required></textarea>
+                    <div class="form-text">음악 스타일, 분위기, 장르를 자연어로 설명하세요.</div>
+                </div>
+
+                <!-- 장르 프리셋 -->
+                <div class="mb-3">
+                    <label class="form-label">⚡ 장르 프리셋 (클릭하면 프롬프트에 자동 입력)</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('calm lo-fi hip hop beats for studying, mellow and chill')">Lo-Fi</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('epic cinematic orchestral music for fantasy RPG game')">Epic Orchestral</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('smooth jazz with warm piano and brushed drums, late night cafe')">Jazz</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('ambient meditation music, ethereal and peaceful, very calm')">Ambient</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('upbeat pop music, catchy and energetic, modern sound')">Pop</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('minimal techno with driving four-on-the-floor beat')">Techno</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('romantic classical piano sonata, gentle and expressive')">Classical</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary genre-btn"
+                            onclick="setPrompt('groovy R&B with soulful bass and smooth rhythm')">R&B</button>
+                    </div>
+                </div>
+
+                <!-- 기본 파라미터 -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">길이 (초)</label>
+                        <input name="duration" type="number" class="form-control"
+                               value="30" min="5" max="120" step="5">
+                        <div class="form-text">5 ~ 120초</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">BPM</label>
+                        <input name="bpm" type="number" class="form-control"
+                               value="120" min="60" max="200">
+                        <div class="form-text">60 ~ 200</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">조성 (Key)</label>
+                        <select name="key" class="form-select">
+                            {% for k in keys %}
+                            <option value="{{ k }}"
+                                {% if k == 'C' %}selected{% endif %}>{{ k }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">장/단조</label>
+                        <select name="scale" class="form-select">
+                            <option value="major">Major (장조)</option>
+                            <option value="minor">Minor (단조)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 고급 설정 (아코디언) -->
+                <div class="accordion mb-3" id="advancedAcc">
+                    <div class="accordion-item border-0 bg-light rounded">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed bg-light rounded fw-bold"
+                                    type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#advBody">
+                                🔧 고급 편곡 설정 (선택사항)
+                            </button>
+                        </h2>
+                        <div id="advBody" class="accordion-collapse collapse">
+                            <div class="accordion-body pt-2">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label">악기 (쉼표 구분)</label>
+                                        <input name="instruments" class="form-control"
+                                               placeholder="piano, guitar, drums, bass">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">분위기 (Mood)</label>
+                                        <input name="mood" class="form-control"
+                                               placeholder="energetic, peaceful, melancholic">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">제외 요소</label>
+                                        <input name="negative_prompt" class="form-control"
+                                               placeholder="no vocals, no drums">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 생성 버튼 -->
+                <button type="submit" class="btn btn-lg w-100 text-white fw-bold"
+                        style="background:#6f42c1;" id="submitBtn">
+                    🎼 음악 생성하기
+                </button>
+            </div>
+        </form>
+
+        <!-- 결과 -->
+        {% if result %}
+        <div class="card p-4 border border-success border-2 mb-3">
+            <h5 class="text-success fw-bold">✅ 음악 생성 완료!</h5>
+            <div class="row mt-2 mb-3 text-muted small">
+                <div class="col-4">⏱ 길이: <strong>{{ result.duration }}초</strong></div>
+                <div class="col-4">🥁 BPM: <strong>{{ result.bpm }}</strong></div>
+                <div class="col-4">🎵 조성: <strong>{{ result.key }} {{ result.scale }}</strong></div>
+            </div>
+            <p class="text-muted small mb-3">
+                <strong>사용된 프롬프트:</strong> {{ result.prompt }}
+            </p>
+            <audio controls class="w-100 mb-3">
+                <source src="/download/{{ result.file }}" type="audio/wav">
+                오디오를 재생할 수 없습니다.
+            </audio>
+            <div class="d-flex gap-2">
+                <a href="/download/{{ result.file }}" download
+                   class="btn btn-success flex-fill">
+                    ⬇ WAV 다운로드
+                </a>
+                <a href="/" class="btn btn-outline-secondary flex-fill">
+                    ↩ 새로 생성
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="alert alert-danger d-flex align-items-center" role="alert">
+            <span class="me-2">⚠️</span>
+            <div>
+                <strong>오류가 발생했습니다:</strong><br>
+                <code>{{ error }}</code>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 사용 안내 -->
+        <div class="card p-3 bg-light border-0">
+            <h6 class="fw-bold mb-2">💡 사용 안내</h6>
+            <ul class="mb-0 small text-muted">
+                <li>음악 생성에는 AI 처리 시간이 필요합니다 (최대 수십 초 소요).</li>
+                <li>프롬프트를 영어로 작성하면 더 정확한 결과를 얻을 수 있습니다.</li>
+                <li>생성된 파일은 서버 재시작 시 삭제됩니다. 중요한 파일은 즉시 다운로드하세요.</li>
+                <li>GOOGLE_API_KEY 환경변수가 올바르게 설정되어 있어야 합니다.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+    function setPrompt(text) {
+        document.querySelector('textarea[name="prompt"]').value = text;
+    }
+
+    function showLoading() {
+        document.getElementById('loadingOverlay').classList.add('show');
+        document.getElementById('submitBtn').disabled = true;
+    }
+    </script>
+</body>
+</html>

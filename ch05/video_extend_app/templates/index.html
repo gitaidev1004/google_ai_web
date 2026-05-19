@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>비디오 연장 (Video Extend)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" crossorigin="anonymous">
+    <style>
+        body { background-color: #f0f4f8; }
+        .hero { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+                color: white; padding: 60px 0 40px; margin-bottom: 40px; }
+        .card { border: none; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .clip-badge { font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">🔗 비디오 연장 (Video Extend)</a>
+            <span class="navbar-text text-secondary small">
+                구글 AI를 활용한 생성형 AI 서비스 개발 — 5.3절
+            </span>
+        </div>
+    </nav>
+
+    <div class="hero">
+        <div class="container text-center">
+            <h1 class="fs-2 fw-bold">📹 비디오 연장 & 루프 생성</h1>
+            <p class="mb-0 text-secondary">
+                마스터 프롬프트를 기반으로 여러 클립을 생성하고 하나의 긴 영상으로 합칩니다
+            </p>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+        <!-- 생성 폼 -->
+        <div class="card mb-5">
+            <div class="card-header bg-primary text-white fw-bold">
+                🎬 비디오 연장 설정
+            </div>
+            <div class="card-body p-4">
+                <form action="/extend" method="post">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">
+                            마스터 프롬프트
+                            <small class="text-muted fw-normal">(피사체, 배경, 조명 등 일관성 유지 요소)</small>
+                        </label>
+                        <textarea class="form-control" name="master_prompt"
+                                  rows="4" required>{{ master_prompt_example }}</textarea>
+                        <div class="form-text">
+                            💡 피사체의 외형, 배경, 조명 조건을 상세히 작성하면 클립 간 일관성이 향상됩니다.
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">생성할 클립 수</label>
+                        <select class="form-select" name="clip_count" style="max-width:200px;">
+                            <option value="2">2개 (약 16초)</option>
+                            <option value="3" selected>3개 (약 24초)</option>
+                            <option value="4">4개 (약 32초)</option>
+                            <option value="5">5개 (약 40초)</option>
+                        </select>
+                        <div class="form-text">클립당 약 8초. 클립이 많을수록 생성 시간이 길어집니다.</div>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            🚀 비디오 연장 시작
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 작업 목록 -->
+        <h4 class="mb-3 fw-bold">📋 작업 현황</h4>
+
+        {% if jobs %}
+            {% for job in jobs|reverse %}
+            <div class="card mb-4" id="job-{{ job.id }}">
+                <div class="card-header d-flex justify-content-between align-items-center
+                    {% if job.status == 'DONE' %}bg-success text-white
+                    {% elif job.status == 'FAILED' %}bg-danger text-white
+                    {% else %}bg-warning text-dark{% endif %}">
+                    <span>작업 #{{ job.id }}</span>
+                    <span class="badge bg-light text-dark">{{ job.status }}</span>
+                </div>
+                <div class="card-body">
+                    <p class="mb-1 small text-muted">
+                        <strong>프롬프트:</strong> {{ job.master_prompt[:100] }}...
+                    </p>
+                    <p class="mb-3"><strong>상태:</strong> {{ job.message }}</p>
+
+                    <!-- 진행률 바 -->
+                    {% if job.status not in ['DONE', 'FAILED'] %}
+                    <div class="progress mb-3" style="height: 20px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated"
+                             style="width: {{ job.progress }}%">{{ job.progress }}%</div>
+                    </div>
+                    {% endif %}
+
+                    <!-- 중간 생성된 클립 목록 -->
+                    {% if job.clips %}
+                    <div class="mb-3">
+                        <p class="fw-semibold mb-2 small">생성된 클립:</p>
+                        <div class="d-flex gap-2 flex-wrap">
+                            {% for clip_url in job.clips %}
+                            <a href="{{ clip_url }}" target="_blank"
+                               class="btn btn-outline-secondary btn-sm clip-badge">
+                                🎬 클립 {{ loop.index }}
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- 최종 결과 -->
+                    {% if job.output_url %}
+                    <div class="mt-3">
+                        <video controls class="w-100 mb-2" style="border-radius:8px;">
+                            <source src="{{ job.output_url }}" type="video/mp4">
+                        </video>
+                        <a href="{{ job.output_url }}" download class="btn btn-success">
+                            ⬇️ 최종 영상 다운로드
+                        </a>
+                    </div>
+                    {% elif job.status not in ['FAILED'] %}
+                    <p class="text-muted small mt-2">
+                        ⏳ 페이지는 30초마다 자동으로 새로고침됩니다.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="alert alert-light border text-center py-4">
+                <div class="fs-1 mb-2">📹</div>
+                <p class="text-muted mb-0">
+                    아직 진행 중인 작업이 없습니다.<br>위 폼을 작성하여 비디오 연장을 시작하세요!
+                </p>
+            </div>
+        {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+        // 진행 중인 작업이 있으면 30초마다 자동 새로고침
+        const pendingJobs = document.querySelectorAll('.bg-warning');
+        if (pendingJobs.length > 0) {
+            setTimeout(() => location.reload(), 30000);
+        }
+    </script>
+</body>
+</html>

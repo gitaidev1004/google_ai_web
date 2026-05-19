@@ -1,0 +1,21 @@
+# =====================================================
+# NewsFlow - Python 패키지 의존성 목록
+# =====================================================
+# 설치 방법:
+#   pip install -r requirements.txt --break-system-packages
+#
+# 가상환경 사용 시 (권장):
+#   python -m venv venv
+#   venv\Scripts\activate       (Windows)
+#   source venv/bin/activate    (macOS / Linux)
+#   pip install -r requirements.txt
+# =====================================================
+
+# HTTP 요청 처리 (카카오 API 호출)
+requests==2.32.5
+
+# Flask 웹 프레임워크 (백엔드 REST API 서버)
+flask==3.1.2
+
+# Flask CORS 처리 (React 프론트엔드 ↔ Flask 서버 간 크로스 오리진 허용)
+flask-cors==6.0.1

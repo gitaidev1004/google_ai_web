@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Veo 3.1 비디오 생성기</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet" crossorigin="anonymous">
+    <style>
+        body { background-color: #f8f9fa; }
+        .hero { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+                color: white; padding: 60px 0 40px; margin-bottom: 40px; }
+        .hero h1 { font-size: 2rem; font-weight: 700; }
+        .hero p { color: #adb5bd; }
+        .card { border: none; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .card-header { font-weight: 600; }
+        .status-badge { font-size: 0.85rem; }
+        .video-container { border-radius: 8px; overflow: hidden; background: #000; }
+        code { font-family: 'Courier New', monospace; font-size: 0.8rem;
+               background: #e9ecef; padding: 2px 5px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <!-- 네비게이션 바 -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="/">🎬 Veo 3.1 비디오 생성기</a>
+            <span class="navbar-text text-secondary small">
+                구글 AI를 활용한 생성형 AI 서비스 개발 — 5.1절
+            </span>
+        </div>
+    </nav>
+
+    <!-- 히어로 섹션 -->
+    <div class="hero">
+        <div class="container text-center">
+            <h1>✨ Gemini Veo 동영상 만들기</h1>
+            <p class="mb-0">텍스트 프롬프트를 입력하면 Veo 3.1이 고품질 비디오를 생성합니다</p>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+        <!-- 비디오 생성 폼 -->
+        <div class="card mb-5">
+            <div class="card-header bg-primary text-white">
+                📝 비디오 프롬프트 입력
+            </div>
+            <div class="card-body p-4">
+                <form action="/generate" method="post">
+                    <div class="mb-3">
+                        <label for="prompt" class="form-label fw-semibold">
+                            프롬프트 <small class="text-muted">(이야기, 분위기, 동작 등을 상세히 묘사할수록 좋습니다)</small>
+                        </label>
+                        <textarea class="form-control" id="prompt" name="prompt"
+                                  rows="5" required>{{ default_prompt }}</textarea>
+                    </div>
+                    <div class="alert alert-info py-2 small mb-3">
+                        💡 <strong>팁:</strong> 카메라 앵글, 조명, 인물 특징, 배경 등을 구체적으로 명시하면 더 좋은 결과를 얻을 수 있습니다.
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            🎥 비디오 생성 시작
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 작업 목록 -->
+        <h4 class="mb-3 fw-bold">📋 현재 작업 상태</h4>
+
+        {% if current_jobs %}
+            {% for job in current_jobs %}
+            <div class="card mb-3
+                {% if job.status == 'DONE' %}border-success
+                {% elif job.status in ['FAILED', 'TIMEOUT'] %}border-danger
+                {% else %}border-warning{% endif %}">
+
+                <div class="card-header d-flex justify-content-between align-items-center
+                    {% if job.status == 'DONE' %}bg-success text-white
+                    {% elif job.status in ['FAILED', 'TIMEOUT'] %}bg-danger text-white
+                    {% else %}bg-warning text-dark{% endif %}">
+                    <span>작업 상태: <strong>{{ job.status }}</strong></span>
+                    <span class="badge bg-light text-dark status-badge">
+                        {{ job.name[:30] }}...
+                    </span>
+                </div>
+
+                <div class="card-body">
+                    <p class="mb-1"><strong>프롬프트:</strong>
+                        <span class="text-muted">{{ job.prompt[:120] }}{% if job.prompt|length > 120 %}...{% endif %}</span>
+                    </p>
+                    <p class="mb-3"><strong>메시지:</strong> {{ job.message }}</p>
+
+                    {% if job.status == 'DONE' %}
+                    <div class="video-container mb-3">
+                        <video controls class="w-100" style="max-height: 400px;">
+                            <source src="{{ job.static_url }}" type="video/mp4">
+                            비디오 재생을 지원하지 않는 브라우저입니다.
+                        </video>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a href="{{ job.static_url }}" download class="btn btn-success">
+                            ⬇️ MP4 다운로드
+                        </a>
+                    </div>
+                    {% elif job.status not in ['FAILED', 'TIMEOUT'] %}
+                    <div class="d-flex align-items-center gap-2 text-muted">
+                        <div class="spinner-border spinner-border-sm" role="status"></div>
+                        <span>페이지가 30초마다 자동 새로고침됩니다...</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="alert alert-light border text-center py-4">
+                <div class="fs-1 mb-2">🎬</div>
+                <p class="mb-0 text-muted">아직 진행 중인 작업이 없습니다.<br>
+                위에 프롬프트를 입력하여 비디오 생성을 시작하세요!</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('job')) {
+                // 진행 중인 작업이 있으면 30초마다 자동 새로고침
+                const hasPending = document.querySelector('.border-warning');
+                if (hasPending) {
+                    setTimeout(() => window.location.reload(), 30000);
+                }
+            }
+        });
+    </script>
+</body>
+</html>

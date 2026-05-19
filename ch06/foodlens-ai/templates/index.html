@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodLens AI - 음식 영양 분석</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0f0a; color: #e8f5e8; min-height: 100vh; }
+        .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+        h1 { text-align: center; font-size: 2.2rem; margin-bottom: 8px;
+             background: linear-gradient(135deg, #4ade80, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { text-align: center; color: #6b7280; margin-bottom: 40px; }
+        .card { background: #111811; border-radius: 16px; padding: 28px; margin-bottom: 20px; border: 1px solid #1e3a1e; }
+        .card h2 { font-size: 0.85rem; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+        .upload-area { border: 2px dashed #1e3a1e; border-radius: 12px; padding: 40px;
+                       text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-area:hover { border-color: #4ade80; background: rgba(74,222,128,0.05); }
+        .upload-area input { display: none; }
+        #foodPreview { max-width: 100%; max-height: 300px; border-radius: 8px; margin-top: 16px; display: none; object-fit: contain; }
+        .profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        label { display: block; font-size: 0.85rem; color: #9ca3af; margin-bottom: 6px; }
+        input, select { width: 100%; padding: 10px 14px; background: #0a0f0a;
+                        border: 1px solid #1e3a1e; border-radius: 8px; color: #e8f5e8; font-size: 0.95rem; }
+        .btn { width: 100%; padding: 16px; background: linear-gradient(135deg, #4ade80, #22d3ee);
+               border: none; border-radius: 12px; color: #0a0f0a; font-size: 1.1rem;
+               font-weight: 700; cursor: pointer; transition: opacity 0.2s; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .status { padding: 14px; border-radius: 8px; text-align: center; margin-top: 12px; display: none; }
+        .status.loading { background: rgba(74,222,128,0.1); color: #4ade80; display: block; }
+        .status.error { background: rgba(248,113,113,0.1); color: #f87171; display: block; }
+        .food-list { list-style: none; }
+        .food-item { background: #0a0f0a; border-radius: 10px; padding: 16px; margin-bottom: 12px; border-left: 3px solid #4ade80; }
+        .food-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 8px; }
+        .nutrition-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; }
+        .badge.cal { background: rgba(251,146,60,0.2); color: #fb923c; }
+        .badge.carb { background: rgba(250,204,21,0.2); color: #fbbf24; }
+        .badge.prot { background: rgba(74,222,128,0.2); color: #4ade80; }
+        .badge.fat { background: rgba(167,139,250,0.2); color: #a78bfa; }
+        .badge.sodium { background: rgba(248,113,113,0.2); color: #f87171; }
+        .total-box { background: rgba(74,222,128,0.1); border-radius: 10px; padding: 16px; text-align: center; margin-top: 16px; }
+        .total-cal { font-size: 2rem; font-weight: 700; color: #4ade80; }
+        .health-score { display: inline-block; padding: 6px 16px; border-radius: 20px; background: rgba(34,211,238,0.2); color: #22d3ee; }
+        .advice-box { background: rgba(74,222,128,0.05); border: 1px solid #1e3a1e; border-radius: 10px; padding: 16px; line-height: 1.7; white-space: pre-line; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🍽️ FoodLens AI</h1>
+        <p class="subtitle">음식 사진 한 장으로 칼로리와 영양 정보를 즉시 분석</p>
+
+        <div class="card">
+            <h2>📷 음식 사진 업로드</h2>
+            <div class="upload-area" onclick="document.getElementById('foodImg').click()">
+                <div style="font-size:2.5rem;margin-bottom:8px;">🥗</div>
+                <p>클릭하여 음식 사진 업로드<br><small style="color:#6b7280">JPEG · PNG · WebP · 최대 10MB</small></p>
+                <input type="file" id="foodImg" accept=".jpg,.jpeg,.png,.webp">
+            </div>
+            <img id="foodPreview" alt="음식 미리보기">
+        </div>
+
+        <div class="card">
+            <h2>👤 사용자 프로필 (선택)</h2>
+            <div class="profile-grid">
+                <div><label>나이</label><input type="number" id="age" placeholder="예: 30" min="1" max="120"></div>
+                <div><label>성별</label>
+                    <select id="gender"><option value="">선택 안함</option><option value="남성">남성</option><option value="여성">여성</option></select>
+                </div>
+                <div><label>건강 목표</label>
+                    <select id="goal">
+                        <option value="건강 유지">건강 유지</option>
+                        <option value="체중 감량">체중 감량</option>
+                        <option value="근육 증가">근육 증가</option>
+                        <option value="당뇨 관리">당뇨 관리</option>
+                        <option value="혈압 관리">혈압 관리</option>
+                    </select>
+                </div>
+                <div><label>건강 조건</label><input type="text" id="conditions" placeholder="예: 당뇨, 고혈압 (없으면 비워두세요)"></div>
+            </div>
+        </div>
+
+        <button class="btn" id="analyzeBtn" onclick="doAnalyze()">🔍 영양 분석하기</button>
+        <div class="status" id="status"></div>
+
+        <div id="result" style="display:none;">
+            <div class="card" style="margin-top:20px;">
+                <h2>🥘 인식된 음식</h2>
+                <ul class="food-list" id="foodList"></ul>
+                <div class="total-box">
+                    <div style="color:#9ca3af;margin-bottom:4px">총 칼로리</div>
+                    <div class="total-cal" id="totalCal">0 kcal</div>
+                    <div style="margin-top:8px;"><span class="health-score" id="healthScore"></span></div>
+                </div>
+            </div>
+            <div class="card">
+                <h2>💚 맞춤 건강 조언</h2>
+                <div class="advice-box" id="advice"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        document.getElementById('foodImg').addEventListener('change', e => {
+            selectedFile = e.target.files[0];
+            if (selectedFile) {
+                const r = new FileReader();
+                r.onload = ev => { const img = document.getElementById('foodPreview'); img.src = ev.target.result; img.style.display = 'block'; };
+                r.readAsDataURL(selectedFile);
+            }
+        });
+
+        async function doAnalyze() {
+            if (!selectedFile) { alert('음식 사진을 먼저 업로드하세요.'); return; }
+            const btn = document.getElementById('analyzeBtn');
+            const status = document.getElementById('status');
+            btn.disabled = true;
+            status.className = 'status loading';
+            status.textContent = '🔄 영양 성분 분석 중...';
+            document.getElementById('result').style.display = 'none';
+
+            const profile = {
+                age: document.getElementById('age').value || null,
+                gender: document.getElementById('gender').value || null,
+                goal: document.getElementById('goal').value,
+                conditions: document.getElementById('conditions').value || '없음',
+            };
+
+            const fd = new FormData();
+            fd.append('image', selectedFile);
+            fd.append('profile', JSON.stringify(profile));
+
+            try {
+                const res = await fetch('/analyze', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error);
+
+                const n = data.nutrition;
+                document.getElementById('totalCal').textContent = n.total_calories + ' kcal';
+                document.getElementById('healthScore').textContent = `건강 점수: ${n.health_score}/10`;
+
+                document.getElementById('foodList').innerHTML = n.foods.map(f => `
+                    <li class="food-item">
+                        <div class="food-name">🍴 ${f.name_ko} <small style="color:#6b7280">(${f.name_en})</small>
+                            <small style="float:right;color:#6b7280">${f.estimated_weight_g}g · 신뢰도 ${Math.round(f.confidence*100)}%</small>
+                        </div>
+                        <div class="nutrition-badges">
+                            <span class="badge cal">🔥 ${f.calories_kcal}kcal</span>
+                            <span class="badge carb">🌾 탄수화물 ${f.nutrition.carbohydrate_g}g</span>
+                            <span class="badge prot">💪 단백질 ${f.nutrition.protein_g}g</span>
+                            <span class="badge fat">🧈 지방 ${f.nutrition.fat_g}g</span>
+                            <span class="badge sodium">🧂 나트륨 ${f.nutrition.sodium_mg}mg</span>
+                        </div>
+                    </li>`).join('');
+
+                document.getElementById('advice').textContent = data.advice;
+                document.getElementById('result').style.display = 'block';
+                status.style.display = 'none';
+            } catch (e) {
+                status.className = 'status error';
+                status.textContent = '❌ 오류: ' + e.message;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
